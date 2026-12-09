@@ -1,166 +1,123 @@
-#include<iostream>
-#include<math.h>
+/*
+ * Postfix expression evaluation using a linked-list stack.
+ *
+ * Input formats:
+ *   - Without spaces, every digit is a separate operand:      23*5+    -> 11
+ *   - With spaces, tokens may be multi-digit numbers:         12 3 * 5 +  -> 41
+ * Operators: + - * / ^   (integer arithmetic; '/' truncates toward zero)
+ */
 
-/* Postfix Evaluation */
+#include <cctype>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 using namespace std;
 
-class node{
-	
-	public:
-	int val;
-	node* next;
-	
-	void push(int);
-	int pop();
-	bool isEmpty();
-	int peek();
-	node(){
-		
-		this->next = NULL;
-		this->val = NULL;
-		
-	}
-	~node(){
-		
-		node * temp = this->next;
-		node* current = NULL;
-		while(temp){
-			current = temp;
-			temp = this->next;
-			delete(current);			
-		}		
+template <typename T>
+class Stack {
+    struct Node {
+        T val;
+        Node* next;
+    };
+    Node* head = nullptr;
 
-	}
-	
+public:
+    Stack() = default;
+    Stack(const Stack&) = delete;
+    Stack& operator=(const Stack&) = delete;
+    ~Stack() {
+        while (head) {
+            Node* n = head;
+            head = head->next;
+            delete n;
+        }
+    }
+
+    void push(const T& val) { head = new Node{val, head}; }
+
+    T pop() {
+        if (!head) throw runtime_error("malformed expression (not enough operands)");
+        Node* n = head;
+        T val = n->val;
+        head = n->next;
+        delete n;
+        return val;
+    }
+
+    bool isEmpty() const { return head == nullptr; }
 };
 
-
-node* head = new node();
-
-void node::push(int val){
-	
-	node* new_node = new node();
-	new_node->val = val;
-	
-	if(head==NULL){
-		head = new_node;
-	}
-	else{
-		
-		new_node->next = head;
-		head = new_node;	
-		
-	}
-	
+bool isOperator(const string& t) {
+    return t.size() == 1 && (t[0] == '+' || t[0] == '-' || t[0] == '*' || t[0] == '/' || t[0] == '^');
 }
 
-int node::pop(){
-	int pop_val;
-	if(head==NULL){
-		
-		cout<<"Stack Empty\n";
-		
-	}
-	
-	else{
-	
-	pop_val = head->val;
-	head = head->next;
-	
-	}
-	
-	return pop_val;
+bool isNumber(const string& t) {
+    if (t.empty()) return false;
+    for (char c : t)
+        if (!isdigit(static_cast<unsigned char>(c))) return false;
+    return true;
 }
 
-bool node::isEmpty(){
-	
-	if(head==NULL){
-		
-		return true;
-	}
-	else{
-		return false;
-	}
-	
-	
+vector<string> tokenize(const string& expr) {
+    vector<string> tokens;
+    if (expr.find(' ') != string::npos) {
+        istringstream in(expr);
+        string tok;
+        while (in >> tok) tokens.push_back(tok);
+    } else {
+        for (char c : expr)
+            if (!isspace(static_cast<unsigned char>(c))) tokens.push_back(string(1, c));
+    }
+    return tokens;
 }
 
-
-int precedence(char optr){
-	
-	switch(optr){
-		
-		case '+':
-			return 1;
-		case '-':
-			return 1;
-		case '*':
-			return 2;
-		case '/':
-			return 2;
-		case '^':
-			return 3;
-		default:
-			return -1;
-
-		
-	}
-	
-	
+long long power(long long base, long long exp) {
+    if (exp < 0) throw runtime_error("negative exponents are not supported in integer mode");
+    long long result = 1;
+    while (exp-- > 0) result *= base;
+    return result;
 }
 
-
-int node::peek(){
-	
-	return head->val;
-	
+long long evaluatePostfix(const string& expr) {
+    Stack<long long> st;
+    for (const string& tok : tokenize(expr)) {
+        if (isNumber(tok)) {
+            st.push(stoll(tok));
+        } else if (isOperator(tok)) {
+            long long op1 = st.pop();  // right operand
+            long long op2 = st.pop();  // left operand
+            switch (tok[0]) {
+                case '+': st.push(op2 + op1); break;
+                case '-': st.push(op2 - op1); break;
+                case '*': st.push(op2 * op1); break;
+                case '/':
+                    if (op1 == 0) throw runtime_error("division by zero");
+                    st.push(op2 / op1);
+                    break;
+                case '^': st.push(power(op2, op1)); break;
+            }
+        } else {
+            throw runtime_error("invalid token '" + tok + "'");
+        }
+    }
+    long long result = st.pop();
+    if (!st.isEmpty()) throw runtime_error("malformed expression (too many operands)");
+    return result;
 }
 
-
-int main(){
-	
-	node* n1 = new node();
-	char* a = new char[100];
-	int op1 = 0;
-	int op2 = 0;
-	cout<<"Enter a Postfix expression (0-9 and +-*/^)";
-	cin>>a;
-	cout<<"Evaluated Postfix solution is: ";
-	
-	
-	while(*a!='\0'){
-		
-	if(*a>='0'&&*a<='9'){
-			
-			n1->push(*a-'0');
-			
-			//cout<<*a-'0';
-			
-	}
-	else if(*a=='+'||*a=='-'||*a=='*'||*a=='/'||*a=='^'){
-		
-		op1 = n1->pop();
-		op2 = n1->pop();
-		switch(*a){
-		
-			case '+': n1->push(op2+op1); break;
-			case '-': n1->push(op2-op1); break;
-			case '*' : n1->push(op2*op1); break;
-			case '/': n1->push(op2/op1); break;
-			case '^': n1->push(pow(op2,op1)); break;
-			default: n1->push(-1);
-			
-			}
-		
-
-
-}
-	
-a++;}	
-	
-	cout<<n1->pop();
-	
-
-	return 0;
+int main() {
+    string line;
+    while (true) {
+        cout << "Enter a postfix expression, e.g. 23*5+ or 12 3 * 5 + (blank line to quit): ";
+        if (!getline(cin, line) || line.find_first_not_of(" \t\r") == string::npos) break;
+        try {
+            cout << "Evaluated postfix result is: " << evaluatePostfix(line) << "\n\n";
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << "\n\n";
+        }
+    }
+    return 0;
 }

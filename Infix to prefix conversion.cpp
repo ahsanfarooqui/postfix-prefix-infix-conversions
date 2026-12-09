@@ -1,250 +1,132 @@
-#include<iostream>
-#include<string.h>
-/* Infix to prefix conversion */
+/*
+ * Infix to prefix conversion using a linked-list stack.
+ *
+ * Method: reverse the expression (swapping '(' and ')'), convert it to a
+ * postfix-like form with the associativity rule mirrored, then reverse the result.
+ *
+ * Operands: single letters or digits (a-z, A-Z, 0-9)
+ * Operators: + - * / ^   ('^' is right-associative)
+ *
+ * Example:  (a-b/c)*(a/k-l)   ->   *-a/bc-/akl
+ */
+
+#include <algorithm>
+#include <cctype>
+#include <iostream>
+#include <stdexcept>
+#include <string>
 
 using namespace std;
 
-class node{
-	
-	public:
-	char val;
-	node* next;
-	
-	void push(char);
-	char pop();
-	bool isEmpty();
-	char peek();
-	~node(){
-		
-		
-		node * temp = this->next;
-		node* current = NULL;
-		while(temp){
-			current = temp;
-			temp = this->next;
-			delete(current);			
-		}
-		
-		
-		
-	}
+template <typename T>
+class Stack {
+    struct Node {
+        T val;
+        Node* next;
+    };
+    Node* head = nullptr;
+
+public:
+    Stack() = default;
+    Stack(const Stack&) = delete;
+    Stack& operator=(const Stack&) = delete;
+    ~Stack() {
+        while (head) {
+            Node* n = head;
+            head = head->next;
+            delete n;
+        }
+    }
+
+    void push(const T& val) { head = new Node{val, head}; }
+
+    T pop() {
+        if (!head) throw runtime_error("malformed expression (stack underflow)");
+        Node* n = head;
+        T val = n->val;
+        head = n->next;
+        delete n;
+        return val;
+    }
+
+    const T& peek() const {
+        if (!head) throw runtime_error("malformed expression (stack is empty)");
+        return head->val;
+    }
+
+    bool isEmpty() const { return head == nullptr; }
 };
 
+bool isOperand(char c) { return isalnum(static_cast<unsigned char>(c)) != 0; }
+bool isOperator(char c) { return c == '+' || c == '-' || c == '*' || c == '/' || c == '^'; }
+bool isRightAssociative(char c) { return c == '^'; }
 
-node* head = new node();
-
-void node::push(char val){
-	
-	node* new_node = new node();
-	new_node->val = val;
-	
-	if(head==NULL){
-		head = new_node;
-	}
-	else{
-		
-		new_node->next = head;
-		head = new_node;	
-		
-	}
-	
+int precedence(char op) {
+    switch (op) {
+        case '+':
+        case '-': return 1;
+        case '*':
+        case '/': return 2;
+        case '^': return 3;
+        default: return -1;
+    }
 }
 
-char node::pop(){
-	char pop_val;
-	if(head==NULL){
-		
-		cout<<"Stack Empty\n";
-		
-	}
-	
-	else{
-	
-	pop_val = head->val;
-	head = head->next;
-	
-	}
-	
-	return pop_val;
+string infixToPrefix(const string& expr) {
+    // 1. Reverse and swap parentheses.
+    string rev;
+    for (auto it = expr.rbegin(); it != expr.rend(); ++it) {
+        char c = *it;
+        if (isspace(static_cast<unsigned char>(c))) continue;
+        if (c == '(') c = ')';
+        else if (c == ')') c = '(';
+        rev += c;
+    }
+
+    // 2. Shunting-yard with mirrored associativity.
+    Stack<char> ops;
+    string out;
+    for (char c : rev) {
+        if (isOperand(c)) {
+            out += c;
+        } else if (c == '(') {
+            ops.push(c);
+        } else if (c == ')') {
+            while (!ops.isEmpty() && ops.peek() != '(') out += ops.pop();
+            if (ops.isEmpty()) throw runtime_error("mismatched parentheses");
+            ops.pop();
+        } else if (isOperator(c)) {
+            while (!ops.isEmpty() && ops.peek() != '(' &&
+                   (precedence(ops.peek()) > precedence(c) ||
+                    (precedence(ops.peek()) == precedence(c) && isRightAssociative(c)))) {
+                out += ops.pop();
+            }
+            ops.push(c);
+        } else {
+            throw runtime_error(string("invalid character '") + c + "'");
+        }
+    }
+    while (!ops.isEmpty()) {
+        char top = ops.pop();
+        if (top == '(') throw runtime_error("mismatched parentheses");
+        out += top;
+    }
+
+    // 3. Reverse to obtain the prefix expression.
+    reverse(out.begin(), out.end());
+    return out;
 }
 
-bool node::isEmpty(){
-	
-	if(head==NULL){
-		
-		return true;
-	}
-	else{
-		return false;
-	}
-	
-	
-}
-
-
-int precedence(char optr){
-	
-	switch(optr){
-		
-		case '+':
-			return 1;
-		case '-':
-			return 1;
-		case '*':
-			return 2;
-		case '/':
-			return 2;
-		case '^':
-			return 3;
-		default:
-			return -1;
-
-		
-	}
-	
-	
-}
-
-
-char node::peek(){
-	
-	return head->val;
-	
-}
-
-
-int main(){
-	
-	node *n1 = new node();
-	char b = 'a';
-	char* a = new char[100];
-	char result[100];
-	result[0] = '1';
-	int result_size = 0;
-	
-	cout<<"Enter an infix expression: ";
-	cin>>a;
-	
-	int size = 0;
-	int size_copy = 0;
-	
-	while(*a!='\0')	{
-	
-		a++;
-		size++;
-		
-	}
-	
-	size_copy = size;
-	
-	
-	
-	while(size>0)	{
-		
-		a--;
-		if((*a>='a'&&*a<='z') || (*a>='A'&&*a<='Z')||(*a>='0'&&*a<='9')){
-			
-			//cout<<*a;
-			result[result_size++] = *a;
-			
-		}
-		
-		else if(*a==')'){
-			
-			n1->push(*a);
-			
-		}
-		
-		else if(*a=='+'||*a=='-'||*a=='*'||*a=='/'||*a=='^'){
-			
-			if(n1->isEmpty() || n1->peek()==')' ){
-				
-				n1->push(*a);
-			}
-			
-			else if(precedence(*a)>=precedence(n1->peek())){
-				
-				n1->push(*a);
-				
-			}
-			
-			
-			
-			else if(precedence(n1->peek())>precedence(*a)){
-				
-				while(precedence(n1->peek())>precedence(*a)){
-					
-					//cout<<n1.pop();
-			        result[result_size++] = n1->pop();
-					if(n1->isEmpty()){
-						
-						break;
-					}
-					
-				}
-				
-				n1->push(*a);
-				
-			}
-//			
-//			else if(precedence(n1.peek())==precedence(*a)){
-//				
-//				
-//				n1.push(*a);
-//				
-//			}
-			
-			// Work in progress from here...
-			
-			
-		}
-		
-		else if(*a=='('){
-			
-			while(n1->peek()!=')'){
-				
-				//cout<<n1.pop();
-					result[result_size++] = n1->pop();
-			
-			}
-			n1->pop();
-		}
-		
-		
-		size--;
-
-if(size==0){
-
-while(!n1->isEmpty()){
-	
-	//cout<<n1.pop();
-		        	result[result_size++] = n1->pop();
-					//cout<<result_size<<*(result)<<endl;
-			
-}
-
-
-
-
-}
-
-}
-
-result[result_size++] = '\0';
-
-cout<<"Prefix solution is: ";
-
-for(int i = strlen(result);i>=0;i--){
-	
-	cout<<result[i]; 
-	
-}
-
-cout<<endl;
-
-delete n1;
-
-
-	
-	return 0;
+int main() {
+    string line;
+    while (true) {
+        cout << "Enter an infix expression (blank line to quit): ";
+        if (!getline(cin, line) || line.find_first_not_of(" \t\r") == string::npos) break;
+        try {
+            cout << "The prefix expression is: " << infixToPrefix(line) << "\n\n";
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << "\n\n";
+        }
+    }
+    return 0;
 }

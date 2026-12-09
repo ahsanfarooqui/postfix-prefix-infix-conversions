@@ -1,161 +1,85 @@
-#include<iostream>
+/*
+ * Postfix to prefix conversion using a linked-list stack of strings.
+ *
+ * Operands: single letters or digits (a-z, A-Z, 0-9)
+ * Operators: + - * / ^
+ *
+ * Example:  AB+CD-*   ->   *+AB-CD
+ */
 
-/* postfix to prefix conversion */
+#include <cctype>
+#include <iostream>
+#include <stdexcept>
+#include <string>
 
 using namespace std;
 
-class node{
-	
-	public:
-	string val;
-	node* next;
-	
-	void push(string);
-	string pop();
-	bool isEmpty();
-	string peek();
-	node(){
-		
-		val = "";
-		next = NULL;
-		
-	}
-	
-	~node(){
-		
-		node * temp = this->next;
-		node* current = NULL;
-		while(temp){
-			current = temp;
-			temp = this->next;
-			delete(current);			
-		}		
+template <typename T>
+class Stack {
+    struct Node {
+        T val;
+        Node* next;
+    };
+    Node* head = nullptr;
 
-	}
+public:
+    Stack() = default;
+    Stack(const Stack&) = delete;
+    Stack& operator=(const Stack&) = delete;
+    ~Stack() {
+        while (head) {
+            Node* n = head;
+            head = head->next;
+            delete n;
+        }
+    }
+
+    void push(const T& val) { head = new Node{val, head}; }
+
+    T pop() {
+        if (!head) throw runtime_error("malformed expression (not enough operands)");
+        Node* n = head;
+        T val = n->val;
+        head = n->next;
+        delete n;
+        return val;
+    }
+
+    bool isEmpty() const { return head == nullptr; }
 };
 
+bool isOperand(char c) { return isalnum(static_cast<unsigned char>(c)) != 0; }
+bool isOperator(char c) { return c == '+' || c == '-' || c == '*' || c == '/' || c == '^'; }
 
-node* head = new node();
-
-void node::push(string val){
-	
-	node* new_node = new node();
-	new_node->val = val;
-	
-	if(head==NULL){
-		head = new_node;
-	}
-	else{
-		
-		new_node->next = head;
-		head = new_node;	
-		
-	}
-	
+string postfixToPrefix(const string& expr) {
+    Stack<string> st;
+    for (char c : expr) {
+        if (isspace(static_cast<unsigned char>(c))) continue;
+        if (isOperand(c)) {
+            st.push(string(1, c));
+        } else if (isOperator(c)) {
+            string op1 = st.pop();  // right operand
+            string op2 = st.pop();  // left operand
+            st.push(string(1, c) + op2 + op1);
+        } else {
+            throw runtime_error(string("invalid character '") + c + "'");
+        }
+    }
+    string result = st.pop();
+    if (!st.isEmpty()) throw runtime_error("malformed expression (too many operands)");
+    return result;
 }
 
-string node::pop(){
-	string pop_val;
-	if(head==NULL){
-		
-		cout<<"Stack Empty\n";
-		
-	}
-	
-	else{
-	
-	pop_val = head->val;
-	head = head->next;
-	
-	}
-	
-	return pop_val;
-}
-
-bool node::isEmpty(){
-	
-	if(head==NULL){
-		
-		return true;
-	}
-	else{
-		return false;
-	}
-	
-	
-}
-
-
-int precedence(char optr){
-	
-	switch(optr){
-		
-		case '+':
-			return 1;
-		case '-':
-			return 1;
-		case '*':
-			return 2;
-		case '/':
-			return 2;
-		case '^':
-			return 3;
-		default:
-			return -1;
-
-		
-	}
-	
-	
-}
-
-
-string node::peek(){
-	
-	return head->val;
-	
-}
-
-
-int main(){
-	
-	
-node *n1 = new node();
-string op1 = "";
-string op2 = "";
-char *postfix = new char[100];
-cout<<"Enter postfix expression";
-cin>>postfix;
-cout<<"The Prefix expression is: ";
-int count = 0;
-
-
-
-while(*postfix!='\0'){
-	if((*postfix>='a'&&*postfix<='z') || (*postfix>='A'&&*postfix<='Z')||(*postfix>='0'&&*postfix<='9')){
-		string s = "";
-		n1->push(s+=*postfix);
-		
-	}
-	else if (*postfix=='+'||*postfix=='-'||*postfix=='*'||*postfix=='/'||*postfix=='^'){
-		
-		
-			op1 = n1->pop();
-			op2 = n1->pop();
-			string s = "";	
-			s.push_back(*postfix);			
-			s+=op2;
-			s+=op1;
-			n1->push(s); 
-			}
-		
-		postfix++;
-	}
-	
-
-cout<<n1->pop();
-
-delete n1;
-	return 0;	
-
+int main() {
+    string line;
+    while (true) {
+        cout << "Enter a postfix expression (blank line to quit): ";
+        if (!getline(cin, line) || line.find_first_not_of(" \t\r") == string::npos) break;
+        try {
+            cout << "The prefix expression is: " << postfixToPrefix(line) << "\n\n";
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << "\n\n";
+        }
+    }
+    return 0;
 }

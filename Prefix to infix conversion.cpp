@@ -1,186 +1,89 @@
-#include<iostream>
+/*
+ * Prefix to infix conversion using a linked-list stack of strings.
+ *
+ * The prefix expression is scanned from right to left: operands are pushed,
+ * and each operator combines the top two entries (top = left operand).
+ *
+ * Operands: single letters or digits (a-z, A-Z, 0-9)
+ * Operators: + - * / ^
+ *
+ * Example:  *-A/BC-/AKL   ->   ((A-(B/C))*((A/K)-L))
+ */
 
-/* prefix to infix conversion */
+#include <cctype>
+#include <iostream>
+#include <stdexcept>
+#include <string>
 
 using namespace std;
 
-class node{
-	
-	public:
-	string val;
-	node* next;
-	
-	void push(string);
-	string pop();
-	bool isEmpty();
-	string peek();
-	node(){
-		
-		val = "";
-		next = NULL;
-		
-	}
-	
-	~node(){
-		
-		node * temp = this->next;
-		node* current = NULL;
-		while(temp){
-			current = temp;
-			temp = this->next;
-			delete(current);			
-		}		
+template <typename T>
+class Stack {
+    struct Node {
+        T val;
+        Node* next;
+    };
+    Node* head = nullptr;
 
-	}
+public:
+    Stack() = default;
+    Stack(const Stack&) = delete;
+    Stack& operator=(const Stack&) = delete;
+    ~Stack() {
+        while (head) {
+            Node* n = head;
+            head = head->next;
+            delete n;
+        }
+    }
+
+    void push(const T& val) { head = new Node{val, head}; }
+
+    T pop() {
+        if (!head) throw runtime_error("malformed expression (not enough operands)");
+        Node* n = head;
+        T val = n->val;
+        head = n->next;
+        delete n;
+        return val;
+    }
+
+    bool isEmpty() const { return head == nullptr; }
 };
 
+bool isOperand(char c) { return isalnum(static_cast<unsigned char>(c)) != 0; }
+bool isOperator(char c) { return c == '+' || c == '-' || c == '*' || c == '/' || c == '^'; }
 
-node* head = new node();
-
-void node::push(string val){
-	
-	node* new_node = new node();
-	new_node->val = val;
-	
-	if(head==NULL){
-		head = new_node;
-	}
-	else{
-		
-		new_node->next = head;
-		head = new_node;	
-		
-	}
-	
+string prefixToInfix(const string& expr) {
+    Stack<string> st;
+    for (auto it = expr.rbegin(); it != expr.rend(); ++it) {
+        char c = *it;
+        if (isspace(static_cast<unsigned char>(c))) continue;
+        if (isOperand(c)) {
+            st.push(string(1, c));
+        } else if (isOperator(c)) {
+            string left = st.pop();
+            string right = st.pop();
+            st.push("(" + left + c + right + ")");
+        } else {
+            throw runtime_error(string("invalid character '") + c + "'");
+        }
+    }
+    string result = st.pop();
+    if (!st.isEmpty()) throw runtime_error("malformed expression (too many operands)");
+    return result;
 }
 
-string node::pop(){
-	string pop_val;
-	if(head==NULL){
-		
-		cout<<"Stack Empty\n";
-		
-	}
-	
-	else{
-	
-	pop_val = head->val;
-	head = head->next;
-	
-	}
-	
-	return pop_val;
-}
-
-bool node::isEmpty(){
-	
-	if(head==NULL){
-		
-		return true;
-	}
-	else{
-		return false;
-	}
-	
-	
-}
-
-
-int precedence(char optr){
-	
-	switch(optr){
-		
-		case '+':
-			return 1;
-		case '-':
-			return 1;
-		case '*':
-			return 2;
-		case '/':
-			return 2;
-		case '^':
-			return 3;
-		default:
-			return -1;
-
-		
-	}
-	
-	
-}
-
-
-string node::peek(){
-	
-	return head->val;
-	
-}
-
-
-int main(){
-	
-	
-node *n1 = new node();
-string op1 = "";
-string op2 = "";
-char *infix = new char[100];
-cout<<"Enter prefix expression";
-cin>>infix;
-cout<<"PostFix Expression is: ";
-int count = 0;
-
-while((*infix!='\0')){
-	
-	infix++;
-	count++;
-}
-
-int c1 = count;
-
-
-while(count!=0){
-	infix--;
-	if((*infix>='a'&&*infix<='z') || (*infix>='A'&&*infix<='Z')||(*infix>='0'&&*infix<='9')){
-		string s = "";
-		n1->push(s+=*infix);
-		
-	}
-	else if (*infix=='+'||*infix=='-'||*infix=='*'||*infix=='/'||*infix=='^'){
-		
-		
-			op1 = n1->pop();
-			op2 = n1->pop();
-			string s = "";
-			s.push_back('(');	
-			s+=op2;
-			s.push_back(*infix);
-			s+=op1;
-			s.push_back(')');
-			n1->push(s); 
-			}
-		
-		count--;
-	}
-		
-string result = n1->pop();
-for(int i =0;i<result.length();i++){
-	
-	if(result[result.length()-i-1]=='('){
-	
-	cout<<')';}
-	
-	else if(result[result.length()-i-1]==')'){
-	
-	cout<<'(';}
-	
-	else{
-	
-	cout<<result[result.length()-i-1];
-}
-
-}
-	
-
-	delete n1;
-	return 0;
+int main() {
+    string line;
+    while (true) {
+        cout << "Enter a prefix expression (blank line to quit): ";
+        if (!getline(cin, line) || line.find_first_not_of(" \t\r") == string::npos) break;
+        try {
+            cout << "The infix expression is: " << prefixToInfix(line) << "\n\n";
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << "\n\n";
+        }
+    }
+    return 0;
 }

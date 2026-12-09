@@ -1,189 +1,120 @@
-#include<iostream>
+/*
+ * Infix to postfix conversion (shunting-yard algorithm) using a linked-list stack.
+ *
+ * Operands: single letters or digits (a-z, A-Z, 0-9)
+ * Operators: + - * / ^   ('^' is right-associative)
+ * Parentheses: ( )
+ *
+ * Example:  a+b*(c^d-e)^(f+g*h)-i   ->   abcd^e-fgh*+^*+i-
+ */
 
-/* Infix to postfix conversion */
+#include <cctype>
+#include <iostream>
+#include <stdexcept>
+#include <string>
 
 using namespace std;
 
-class node{
-	
-	public:
-	char val;
-	node* next;
-	
-	void push(char);
-	char pop();
-	bool isEmpty();
-	char peek();
-	~node(){
-		
-		
-		node * temp = this->next;
-		node* current = NULL;
-		while(temp){
-			current = temp;
-			temp = this->next;
-			delete(current);			
-		}
-		
-		this->next = NULL;
-		this->val = NULL;		
-	}
-		
-		
+template <typename T>
+class Stack {
+    struct Node {
+        T val;
+        Node* next;
+    };
+    Node* head = nullptr;
+
+public:
+    Stack() = default;
+    Stack(const Stack&) = delete;
+    Stack& operator=(const Stack&) = delete;
+    ~Stack() {
+        while (head) {
+            Node* n = head;
+            head = head->next;
+            delete n;
+        }
+    }
+
+    void push(const T& val) { head = new Node{val, head}; }
+
+    T pop() {
+        if (!head) throw runtime_error("malformed expression (stack underflow)");
+        Node* n = head;
+        T val = n->val;
+        head = n->next;
+        delete n;
+        return val;
+    }
+
+    const T& peek() const {
+        if (!head) throw runtime_error("malformed expression (stack is empty)");
+        return head->val;
+    }
+
+    bool isEmpty() const { return head == nullptr; }
 };
 
+bool isOperand(char c) { return isalnum(static_cast<unsigned char>(c)) != 0; }
+bool isOperator(char c) { return c == '+' || c == '-' || c == '*' || c == '/' || c == '^'; }
+bool isRightAssociative(char c) { return c == '^'; }
 
-node* head = new node();
-
-void node::push(char val){
-	
-	node* new_node = new node();
-	new_node->val = val;
-	
-	if(head==NULL){
-		head = new_node;
-	}
-	else{
-		
-		new_node->next = head;
-		head = new_node;	
-		
-	}
-	
+int precedence(char op) {
+    switch (op) {
+        case '+':
+        case '-': return 1;
+        case '*':
+        case '/': return 2;
+        case '^': return 3;
+        default: return -1;
+    }
 }
 
-char node::pop(){
-	char pop_val;
-	if(head==NULL){
-		
-		cout<<"Stack Empty\n";
-		
-	}
-	
-	else{
-	
-	pop_val = head->val;
-	head = head->next;
-	
-	}
-	
-	return pop_val;
+string infixToPostfix(const string& expr) {
+    Stack<char> ops;
+    string out;
+
+    for (char c : expr) {
+        if (isspace(static_cast<unsigned char>(c))) continue;
+
+        if (isOperand(c)) {
+            out += c;
+        } else if (c == '(') {
+            ops.push(c);
+        } else if (c == ')') {
+            while (!ops.isEmpty() && ops.peek() != '(') out += ops.pop();
+            if (ops.isEmpty()) throw runtime_error("mismatched ')'");
+            ops.pop();  // discard '('
+        } else if (isOperator(c)) {
+            // Pop operators with higher precedence, or equal precedence when c is left-associative.
+            while (!ops.isEmpty() && ops.peek() != '(' &&
+                   (precedence(ops.peek()) > precedence(c) ||
+                    (precedence(ops.peek()) == precedence(c) && !isRightAssociative(c)))) {
+                out += ops.pop();
+            }
+            ops.push(c);
+        } else {
+            throw runtime_error(string("invalid character '") + c + "'");
+        }
+    }
+
+    while (!ops.isEmpty()) {
+        char top = ops.pop();
+        if (top == '(') throw runtime_error("mismatched '('");
+        out += top;
+    }
+    return out;
 }
 
-bool node::isEmpty(){
-	
-	if(head==NULL){
-		
-		return true;
-	}
-	else{
-		return false;
-	}
-	
-	
-}
-
-
-int precedence(char optr){
-	
-	switch(optr){
-		
-		case '+':
-			return 1;
-		case '-':
-			return 1;
-		case '*':
-			return 2;
-		case '/':
-			return 2;
-		case '^':
-			return 3;
-		default:
-			return -1;
-
-		
-	}
-	
-	
-}
-
-
-char node::peek(){
-	
-	return head->val;
-	
-}
-
-
-int main(){
-	
-	node *n1;
-	
-	char* a = new char[100];
-	cout<<"Enter an infix expression: ";
-	cin>>a;
-	cout<<"\nThe postfix expression is: ";
-	
-	while(*a!='\0')	{
-		
-		if((*a>='a'&&*a<='z') || (*a>='A'&&*a<='Z')||(*a>='0'&&*a<='9')){
-			
-			cout<<*a;
-			
-		}
-		
-		else if(*a=='('){
-			
-			n1->push(*a);
-		}
-		
-		else if(*a=='+'||*a=='-'||*a=='*'||*a=='/'||*a=='^'){
-			
-			if(n1->isEmpty() || n1->peek()=='(' ){
-				
-				n1->push(*a);
-			}
-			
-			else if(precedence(*a)>precedence(n1->peek())){
-				
-				n1->push(*a);
-				
-			}
-			
-			
-			
-			else if(precedence(n1->peek())>=precedence(*a)){
-				
-				while(precedence(n1->peek())>=precedence(*a)){
-					
-					cout<<n1->pop();
-				}
-				
-				n1->push(*a);
-				
-			}
-
-		}
-		
-		else if(*a==')'){
-			
-			while(n1->peek()!='('){
-				
-				cout<<n1->pop();
-				
-			}
-			n1->pop();
-		}
-		
-		
-		a++;
-}
-
-while(!n1->isEmpty()){
-	cout<<n1->pop();
-}
-
-delete n1;
-	
-	return 0;
+int main() {
+    string line;
+    while (true) {
+        cout << "Enter an infix expression (blank line to quit): ";
+        if (!getline(cin, line) || line.find_first_not_of(" \t\r") == string::npos) break;
+        try {
+            cout << "The postfix expression is: " << infixToPostfix(line) << "\n\n";
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << "\n\n";
+        }
+    }
+    return 0;
 }
